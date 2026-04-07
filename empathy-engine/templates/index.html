@@ -1,0 +1,857 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>The Empathy Engine — AI Voice with Feeling</title>
+    <meta name="description" content="Dynamically modulates synthesized speech based on detected text emotion." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap"
+        rel="stylesheet" />
+    <style>
+        /* ── Reset & Tokens ─────────────────────────────────── */
+        *,
+        *::before,
+        *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        :root {
+            --bg: #0b0d17;
+            --surface: rgba(255, 255, 255, 0.04);
+            --border: rgba(255, 255, 255, 0.08);
+            --text: #e2e8f0;
+            --text-dim: #94a3b8;
+            --accent: #a78bfa;
+            --accent2: #818cf8;
+            --happy: #34d399;
+            --frustrated: #f87171;
+            --neutral: #94a3b8;
+            --surprised: #fbbf24;
+            --inquisitive: #60a5fa;
+            --concerned: #fb923c;
+            --radius: 16px;
+            --shadow: 0 8px 32px rgba(0, 0, 0, .45);
+        }
+
+        html {
+            font-size: 16px;
+        }
+
+        body {
+            font-family: 'Inter', system-ui, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            overflow-x: hidden;
+        }
+
+        /* Animated background gradient blobs */
+        body::before,
+        body::after {
+            content: '';
+            position: fixed;
+            border-radius: 50%;
+            filter: blur(120px);
+            opacity: .18;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        body::before {
+            width: 600px;
+            height: 600px;
+            background: var(--accent);
+            top: -150px;
+            left: -100px;
+            animation: float 18s ease-in-out infinite alternate;
+        }
+
+        body::after {
+            width: 500px;
+            height: 500px;
+            background: var(--accent2);
+            bottom: -120px;
+            right: -80px;
+            animation: float 22s ease-in-out infinite alternate-reverse;
+        }
+
+        @keyframes float {
+            0% {
+                transform: translate(0, 0) scale(1);
+            }
+
+            100% {
+                transform: translate(60px, 40px) scale(1.15);
+            }
+        }
+
+        /* ── Layout ─────────────────────────────────────────── */
+        .wrapper {
+            position: relative;
+            z-index: 1;
+            width: 100%;
+            max-width: 720px;
+            padding: 2rem 1.25rem 3rem;
+        }
+
+        /* ── Header ─────────────────────────────────────────── */
+        header {
+            text-align: center;
+            margin-bottom: 2.5rem;
+        }
+
+        header .logo {
+            font-size: 2.75rem;
+            margin-bottom: .25rem;
+            animation: pulse 3s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+
+            0%,
+            100% {
+                transform: scale(1);
+            }
+
+            50% {
+                transform: scale(1.12);
+            }
+        }
+
+        header h1 {
+            font-size: 1.8rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, var(--accent), var(--accent2));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            letter-spacing: -.02em;
+        }
+
+        header p {
+            color: var(--text-dim);
+            font-size: .92rem;
+            margin-top: .5rem;
+            max-width: 480px;
+            margin-inline: auto;
+            line-height: 1.55;
+        }
+
+        /* ── Glass Card ─────────────────────────────────────── */
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            backdrop-filter: blur(24px);
+            -webkit-backdrop-filter: blur(24px);
+            box-shadow: var(--shadow);
+            padding: 1.75rem;
+            margin-bottom: 1.5rem;
+            transition: border-color .3s;
+        }
+
+        .card:hover {
+            border-color: rgba(255, 255, 255, .12);
+        }
+
+        .card-title {
+            font-size: .75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: .08em;
+            color: var(--text-dim);
+            margin-bottom: 1rem;
+            display: flex;
+            align-items: center;
+            gap: .5rem;
+        }
+
+        /* ── Textarea ───────────────────────────────────────── */
+        textarea {
+            width: 100%;
+            min-height: 120px;
+            background: rgba(0, 0, 0, .25);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            color: var(--text);
+            font-family: inherit;
+            font-size: .95rem;
+            padding: 1rem 1.15rem;
+            resize: vertical;
+            outline: none;
+            transition: border-color .25s, box-shadow .25s;
+            line-height: 1.6;
+        }
+
+        textarea::placeholder {
+            color: var(--text-dim);
+            opacity: .6;
+        }
+
+        textarea:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px rgba(167, 139, 250, .15);
+        }
+
+        .char-count {
+            text-align: right;
+            font-size: .72rem;
+            color: var(--text-dim);
+            margin-top: .35rem;
+        }
+
+        /* ── Button ─────────────────────────────────────────── */
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: .5rem;
+            width: 100%;
+            padding: .9rem 1.5rem;
+            margin-top: 1.15rem;
+            font-family: inherit;
+            font-size: .95rem;
+            font-weight: 600;
+            color: #fff;
+            background: linear-gradient(135deg, var(--accent), var(--accent2));
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: transform .15s, box-shadow .25s, opacity .2s;
+        }
+
+        .btn:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 6px 24px rgba(129, 140, 248, .3);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .btn:disabled {
+            opacity: .55;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .btn .spinner {
+            display: none;
+            width: 18px;
+            height: 18px;
+            border: 2px solid rgba(255, 255, 255, .3);
+            border-top-color: #fff;
+            border-radius: 50%;
+            animation: spin .6s linear infinite;
+        }
+
+        .btn.loading .spinner {
+            display: inline-block;
+        }
+
+        .btn.loading .btn-label {
+            display: none;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        /* ── Sample Chips ───────────────────────────────────── */
+        .samples {
+            display: flex;
+            flex-wrap: wrap;
+            gap: .5rem;
+            margin-top: 1rem;
+        }
+
+        .chip {
+            padding: .4rem .85rem;
+            font-size: .78rem;
+            font-weight: 500;
+            border-radius: 999px;
+            border: 1px solid var(--border);
+            background: rgba(255, 255, 255, .03);
+            color: var(--text-dim);
+            cursor: pointer;
+            transition: background .2s, color .2s, border-color .2s;
+            white-space: nowrap;
+        }
+
+        .chip:hover {
+            background: rgba(167, 139, 250, .12);
+            border-color: var(--accent);
+            color: var(--text);
+        }
+
+        /* ── Results ────────────────────────────────────────── */
+        #results {
+            display: none;
+        }
+
+        #results.visible {
+            display: block;
+            animation: fadeUp .45s ease-out;
+        }
+
+        @keyframes fadeUp {
+            from {
+                opacity: 0;
+                transform: translateY(18px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* Emotion badge */
+        .emotion-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: .45rem;
+            font-size: 1.5rem;
+            font-weight: 700;
+            padding: .55rem 1.1rem;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, .06);
+            border: 1px solid var(--border);
+        }
+
+        .emotion-badge .emoji {
+            font-size: 1.7rem;
+        }
+
+        .emotion-badge.happy {
+            color: var(--happy);
+            border-color: rgba(52, 211, 153, .25);
+        }
+
+        .emotion-badge.frustrated {
+            color: var(--frustrated);
+            border-color: rgba(248, 113, 113, .25);
+        }
+
+        .emotion-badge.neutral {
+            color: var(--neutral);
+            border-color: rgba(148, 163, 184, .25);
+        }
+
+        .emotion-badge.surprised {
+            color: var(--surprised);
+            border-color: rgba(251, 191, 36, .25);
+        }
+
+        .emotion-badge.inquisitive {
+            color: var(--inquisitive);
+            border-color: rgba(96, 165, 250, .25);
+        }
+
+        .emotion-badge.concerned {
+            color: var(--concerned);
+            border-color: rgba(251, 146, 60, .25);
+        }
+
+        /* Intensity bar */
+        .intensity-row {
+            display: flex;
+            align-items: center;
+            gap: .75rem;
+            margin-top: 1rem;
+        }
+
+        .intensity-label {
+            font-size: .78rem;
+            font-weight: 600;
+            color: var(--text-dim);
+            text-transform: uppercase;
+            letter-spacing: .06em;
+            min-width: 70px;
+        }
+
+        .bar-track {
+            flex: 1;
+            height: 8px;
+            background: rgba(255, 255, 255, .06);
+            border-radius: 999px;
+            overflow: hidden;
+        }
+
+        .bar-fill {
+            height: 100%;
+            border-radius: 999px;
+            width: 0%;
+            transition: width .7s cubic-bezier(.22, 1, .36, 1), background .4s;
+        }
+
+        .bar-fill.happy {
+            background: var(--happy);
+        }
+
+        .bar-fill.frustrated {
+            background: var(--frustrated);
+        }
+
+        .bar-fill.neutral {
+            background: var(--neutral);
+        }
+
+        .bar-fill.surprised {
+            background: var(--surprised);
+        }
+
+        .bar-fill.inquisitive {
+            background: var(--inquisitive);
+        }
+
+        .bar-fill.concerned {
+            background: var(--concerned);
+        }
+
+        .bar-value {
+            font-size: .82rem;
+            font-weight: 600;
+            min-width: 42px;
+            text-align: right;
+        }
+
+        /* Parameters grid */
+        .params-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+            gap: .85rem;
+            margin-top: 1.15rem;
+        }
+
+        .param-card {
+            background: rgba(0, 0, 0, .2);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1rem;
+            text-align: center;
+        }
+
+        .param-card .param-value {
+            font-size: 1.6rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--accent), var(--accent2));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .param-card .param-name {
+            font-size: .72rem;
+            font-weight: 600;
+            color: var(--text-dim);
+            text-transform: uppercase;
+            letter-spacing: .06em;
+            margin-top: .25rem;
+        }
+
+        /* Audio player */
+        .audio-wrapper {
+            margin-top: 1.25rem;
+            background: rgba(0, 0, 0, .25);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1rem 1.25rem;
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .play-btn {
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            border: none;
+            background: linear-gradient(135deg, var(--accent), var(--accent2));
+            color: #fff;
+            font-size: 1.2rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            transition: transform .15s, box-shadow .2s;
+        }
+
+        .play-btn:hover {
+            transform: scale(1.08);
+            box-shadow: 0 4px 18px rgba(129, 140, 248, .35);
+        }
+
+        .play-btn:active {
+            transform: scale(1);
+        }
+
+        .audio-meta {
+            flex: 1;
+        }
+
+        .audio-meta .audio-label {
+            font-size: .82rem;
+            font-weight: 600;
+            margin-bottom: .35rem;
+        }
+
+        .audio-progress {
+            width: 100%;
+            height: 6px;
+            background: rgba(255, 255, 255, .08);
+            border-radius: 999px;
+            overflow: hidden;
+            cursor: pointer;
+        }
+
+        .audio-progress-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, var(--accent), var(--accent2));
+            border-radius: 999px;
+            transition: width .1s linear;
+        }
+
+        .audio-time {
+            font-size: .7rem;
+            color: var(--text-dim);
+            margin-top: .25rem;
+        }
+
+        /* VADER scores */
+        .scores-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: .65rem;
+            margin-top: 1rem;
+        }
+
+        .score-item {
+            text-align: center;
+            padding: .6rem .25rem;
+            background: rgba(0, 0, 0, .15);
+            border-radius: 10px;
+            border: 1px solid var(--border);
+        }
+
+        .score-item .sv {
+            font-size: 1.1rem;
+            font-weight: 700;
+        }
+
+        .score-item .sl {
+            font-size: .65rem;
+            font-weight: 600;
+            color: var(--text-dim);
+            text-transform: uppercase;
+            letter-spacing: .05em;
+            margin-top: .15rem;
+        }
+
+        /* ── Error ──────────────────────────────────────────── */
+        .error-msg {
+            display: none;
+            background: rgba(248, 113, 113, .1);
+            border: 1px solid rgba(248, 113, 113, .3);
+            color: #fca5a5;
+            border-radius: 12px;
+            padding: .85rem 1.1rem;
+            font-size: .88rem;
+            margin-bottom: 1rem;
+            animation: fadeUp .3s ease-out;
+        }
+
+        .error-msg.visible {
+            display: block;
+        }
+
+        /* ── Footer ─────────────────────────────────────────── */
+        footer {
+            text-align: center;
+            padding: 2rem 0 1.5rem;
+            color: var(--text-dim);
+            font-size: .75rem;
+        }
+
+        /* ── Responsive ─────────────────────────────────────── */
+        @media (max-width: 500px) {
+            header h1 {
+                font-size: 1.4rem;
+            }
+
+            .scores-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="wrapper">
+
+        <!-- Header -->
+        <header>
+            <div class="logo">🎙️</div>
+            <h1>The Empathy Engine</h1>
+            <p>Type any sentence and hear it spoken with emotion.<br />AI detects the feeling and modulates the voice in
+                real time.</p>
+        </header>
+
+        <!-- Input Card -->
+        <div class="card" id="input-card">
+            <div class="card-title">✏️ Enter your text</div>
+            <textarea id="textInput" placeholder="e.g. I just got promoted — I can't believe it!"
+                maxlength="2000"></textarea>
+            <div class="char-count"><span id="charCount">0</span> / 2000</div>
+            <button class="btn" id="submitBtn" onclick="handleSubmit()">
+                <span class="spinner"></span>
+                <span class="btn-label">🎤 &nbsp;Synthesize Speech</span>
+            </button>
+            <div class="samples">
+                <span class="chip" onclick="useSample(this)">I'm so excited about this opportunity!</span>
+                <span class="chip" onclick="useSample(this)">This is really frustrating and unfair.</span>
+                <span class="chip" onclick="useSample(this)">The meeting is at 3 PM today.</span>
+                <span class="chip" onclick="useSample(this)">Wow, I never expected that to happen!</span>
+                <span class="chip" onclick="useSample(this)">Why is the system behaving this way?</span>
+                <span class="chip" onclick="useSample(this)">I'm worried about the deadline approaching.</span>
+            </div>
+        </div>
+
+        <!-- Error -->
+        <div class="error-msg" id="error"></div>
+
+        <!-- Results -->
+        <div id="results">
+            <!-- Emotion -->
+            <div class="card">
+                <div class="card-title">🧠 Detected Emotion</div>
+                <div class="emotion-badge" id="emotionBadge">
+                    <span class="emoji" id="emotionEmoji"></span>
+                    <span id="emotionLabel"></span>
+                </div>
+                <div class="intensity-row">
+                    <span class="intensity-label">Intensity</span>
+                    <div class="bar-track">
+                        <div class="bar-fill" id="intensityBar"></div>
+                    </div>
+                    <span class="bar-value" id="intensityValue"></span>
+                </div>
+            </div>
+
+            <!-- Parameters -->
+            <div class="card">
+                <div class="card-title">🎛️ Voice Parameters</div>
+                <div class="params-grid">
+                    <div class="param-card">
+                        <div class="param-value" id="paramRate">—</div>
+                        <div class="param-name">Rate (WPM)</div>
+                    </div>
+                    <div class="param-card">
+                        <div class="param-value" id="paramFactor">—</div>
+                        <div class="param-name">Rate Factor</div>
+                    </div>
+                    <div class="param-card">
+                        <div class="param-value" id="paramVolume">—</div>
+                        <div class="param-name">Volume</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Audio Player -->
+            <div class="card">
+                <div class="card-title">🔊 Audio Output</div>
+                <div class="audio-wrapper">
+                    <button class="play-btn" id="playBtn" onclick="togglePlay()">▶</button>
+                    <div class="audio-meta">
+                        <div class="audio-label">Generated Speech</div>
+                        <div class="audio-progress" id="progressBar" onclick="seekAudio(event)">
+                            <div class="audio-progress-fill" id="progressFill"></div>
+                        </div>
+                        <div class="audio-time"><span id="currentTime">0:00</span> / <span id="totalTime">0:00</span>
+                        </div>
+                    </div>
+                </div>
+                <audio id="audioEl"></audio>
+            </div>
+
+            <!-- VADER Scores -->
+            <div class="card">
+                <div class="card-title">📊 Sentiment Scores (VADER)</div>
+                <div class="scores-grid">
+                    <div class="score-item">
+                        <div class="sv" id="sPos">—</div>
+                        <div class="sl">Positive</div>
+                    </div>
+                    <div class="score-item">
+                        <div class="sv" id="sNeg">—</div>
+                        <div class="sl">Negative</div>
+                    </div>
+                    <div class="score-item">
+                        <div class="sv" id="sNeu">—</div>
+                        <div class="sl">Neutral</div>
+                    </div>
+                    <div class="score-item">
+                        <div class="sv" id="sComp">—</div>
+                        <div class="sl">Compound</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- <footer>The Empathy Engine &bull; AI Intern Assessment &bull; Challenge 1</footer> -->
+    </div>
+
+    <script>
+        /* ── DOM refs ────────────────────────────────── */
+        const textInput = document.getElementById('textInput');
+        const charCount = document.getElementById('charCount');
+        const submitBtn = document.getElementById('submitBtn');
+        const errorDiv = document.getElementById('error');
+        const results = document.getElementById('results');
+        const audioEl = document.getElementById('audioEl');
+        const playBtn = document.getElementById('playBtn');
+        const progressFill = document.getElementById('progressFill');
+        const currentTime = document.getElementById('currentTime');
+        const totalTime = document.getElementById('totalTime');
+
+        /* ── Character counter ───────────────────────── */
+        textInput.addEventListener('input', () => {
+            charCount.textContent = textInput.value.length;
+        });
+
+        /* ── Sample chips ────────────────────────────── */
+        function useSample(el) {
+            textInput.value = el.textContent;
+            charCount.textContent = textInput.value.length;
+            textInput.focus();
+        }
+
+        /* ── Submit ──────────────────────────────────── */
+        async function handleSubmit() {
+            const text = textInput.value.trim();
+            errorDiv.classList.remove('visible');
+            if (!text) {
+                showError('Please type or paste some text first.');
+                return;
+            }
+
+            submitBtn.classList.add('loading');
+            submitBtn.disabled = true;
+
+            try {
+                const res = await fetch('/synthesize', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ text }),
+                });
+                const data = await res.json();
+
+                if (!res.ok) {
+                    showError(data.error || 'Something went wrong.');
+                    return;
+                }
+
+                renderResults(data);
+            } catch (e) {
+                showError('Network error. Is the server running?');
+            } finally {
+                submitBtn.classList.remove('loading');
+                submitBtn.disabled = false;
+            }
+        }
+
+        /* ── Render ──────────────────────────────────── */
+        function renderResults(d) {
+            // Emotion badge
+            const badge = document.getElementById('emotionBadge');
+            badge.className = 'emotion-badge ' + d.emotion;
+            document.getElementById('emotionEmoji').textContent = d.emoji;
+            document.getElementById('emotionLabel').textContent = d.label;
+
+            // Intensity
+            const pct = Math.round(d.intensity * 100);
+            const bar = document.getElementById('intensityBar');
+            bar.className = 'bar-fill ' + d.emotion;
+            requestAnimationFrame(() => { bar.style.width = pct + '%'; });
+            document.getElementById('intensityValue').textContent = pct + '%';
+
+            // Params
+            document.getElementById('paramRate').textContent = d.rate;
+            document.getElementById('paramFactor').textContent = d.rate_factor + '×';
+            document.getElementById('paramVolume').textContent = Math.round(d.volume * 100) + '%';
+
+            // VADER
+            document.getElementById('sPos').textContent = d.scores.pos.toFixed(3);
+            document.getElementById('sNeg').textContent = d.scores.neg.toFixed(3);
+            document.getElementById('sNeu').textContent = d.scores.neu.toFixed(3);
+            document.getElementById('sComp').textContent = d.scores.compound.toFixed(3);
+
+            // Audio
+            audioEl.src = d.audio_url;
+            audioEl.load();
+            playBtn.textContent = '▶';
+            progressFill.style.width = '0%';
+            currentTime.textContent = '0:00';
+            totalTime.textContent = '0:00';
+
+            results.classList.add('visible');
+            results.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        /* ── Audio controls ──────────────────────────── */
+        function togglePlay() {
+            if (audioEl.paused) {
+                audioEl.play();
+                playBtn.textContent = '⏸';
+            } else {
+                audioEl.pause();
+                playBtn.textContent = '▶';
+            }
+        }
+        audioEl.addEventListener('timeupdate', () => {
+            if (!audioEl.duration) return;
+            progressFill.style.width = (audioEl.currentTime / audioEl.duration * 100) + '%';
+            currentTime.textContent = fmtTime(audioEl.currentTime);
+            totalTime.textContent = fmtTime(audioEl.duration);
+        });
+        audioEl.addEventListener('ended', () => { playBtn.textContent = '▶'; });
+        function seekAudio(e) {
+            if (!audioEl.duration) return;
+            const rect = e.currentTarget.getBoundingClientRect();
+            audioEl.currentTime = ((e.clientX - rect.left) / rect.width) * audioEl.duration;
+        }
+        function fmtTime(s) {
+            const m = Math.floor(s / 60);
+            const sec = Math.floor(s % 60);
+            return m + ':' + String(sec).padStart(2, '0');
+        }
+
+        /* ── Error helper ────────────────────────────── */
+        function showError(msg) {
+            errorDiv.textContent = msg;
+            errorDiv.classList.add('visible');
+        }
+
+        /* ── Enter key submit ────────────────────────── */
+        textInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                handleSubmit();
+            }
+        });
+    </script>
+</body>
+
+</html>
