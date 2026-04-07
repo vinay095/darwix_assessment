@@ -1,11 +1,10 @@
-# 🎙️ The Empathy Engine — Giving AI a Human Voice
+# 🎙️ The Empathy Engine - Giving AI a Human Voice
 
-> **AI Intern Assessment — Challenge 1**
 > Dynamically modulates synthesized speech based on detected text emotion.
 
 ---
 
-## 📖 Overview
+## Overview
 
 The Empathy Engine is a Python service that:
 
@@ -16,7 +15,7 @@ The Empathy Engine is a Python service that:
 
 ---
 
-## 🧠 Emotion Categories
+## Emotion Categories
 
 | Emotion        | Emoji | Rate    | Volume  | Trigger Logic                              |
 | -------------- | ----- | ------- | ------- | ------------------------------------------ |
@@ -31,7 +30,7 @@ The Empathy Engine is a Python service that:
 
 ---
 
-## 🎛️ Design Choices
+## Design Choices
 
 ### Emotion Detection
 - **VADER** (Valence Aware Dictionary and sEntiment Reasoner) provides polarity scores (positive, negative, neutral, compound).
@@ -53,7 +52,7 @@ This means mild text gets gentle modulation, while highly emotional text gets dr
 
 ---
 
-## 🚀 Quick Start
+## Quick Start
 
 ### Prerequisites
 - Python 3.9+
@@ -113,7 +112,7 @@ curl -X POST http://localhost:5000/synthesize \
 
 ---
 
-## 📂 Project Structure
+## Project Structure
 
 ```
 empathy-engine/
@@ -144,6 +143,3 @@ empathy-engine/
 
 ---
 
-## 📜 License
-
-MIT — built for the AI Intern Assessment.
